@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tes modul inti</title>
+<pre id="out"></pre>
+<script src="js/fib.js"></script>
+<script src="js/scale.js"></script>
+<script src="js/bench.js"></script>
+<script>
+const out = document.getElementById('out');
+const log = s => out.textContent += s + '\n';
+const cek = (nama, ok) => log((ok ? 'PASS ' : 'FAIL ') + nama);
+
+[[0,0],[1,1],[10,55],[20,6765],[30,832040],[33,3524578],[35,9227465],[40,102334155]]
+  .forEach(([n, f]) => cek(`fibIter(${n}) = ${f}`, fibIter(n) === f));
+[0,1,2,10,20,25].forEach(n => cek(`fibRec(${n}) = fibIter(${n})`, fibRec(n) === fibIter(n)));
+cek('fibIterBig(100) = 354224848179261915075n', fibIterBig(100) === 354224848179261915075n);
+
+[[10,177],[20,21891],[30,2692537]].forEach(([n, c]) => {
+  cek(`C(${n}) teoretis = ${c}`, callsRec(n) === c);
+  cek(`C(${n}) hitung nyata = ${c}`, countCallsRec(n) === c);
+});
+
+cek('n*(2.506.600) = 32,3', nStar(2506600).toFixed(1) === '32.3');
+const t = tau(rate(2146360, 2424957, 10));
+cek('tau 2001-2011 sekitar 39 tahun (' + t.toFixed(1) + ')', t > 38 && t < 41);
+
+(async () => {
+  log('\nBenchmark (ms, median):');
+  for (const n of [10, 20, 30]) {
+    const a = await ukurDiWorker('iter', n), b = await ukurDiWorker('rec', n);
+    log(`n=${n}  iter=${a.ms.toFixed(6)}  rec=${b.ms.toFixed(4)}  rasio=${(b.ms / a.ms).toFixed(0)}x`);
+  }
+  log('Selesai.');
+})();
+</script>
