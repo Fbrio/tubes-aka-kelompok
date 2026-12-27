@@ -1,0 +1,7 @@
+n,alg,waktu_ms,panggilan
+50,iter_bigint,0.002294921875,
+100,iter_bigint,0.004144296875,
+500,iter_bigint,0.01953125,
+1000,iter_bigint,0.048779375,
+5000,iter_bigint,0.439062,
+10000,iter_bigint,1.599992,
