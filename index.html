@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="id">
 <head>
@@ -33,7 +34,7 @@ label{display:inline-block;margin:0 .8rem .6rem 0}#ns{width:min(100%,22rem)}
 <label>Daftar n <input id="ns" value="1,5,10,20,25,30,33,35"></label>
 <button id="jalan">Jalankan uji</button>
 <button id="unduh" disabled>Unduh hasil CSV</button>
-<p id="pesan" role="status">Rekursif dibatasi n ≤ 40. Mode Iteratif menerima n sampai 10000 (BigInt untuk n &gt; 40).</p>
+<p id="pesan" role="status">Rekursif dibatasi n ≤ 40. Mode Iteratif menerima n sampai 10000 (BigInt untuk n > 40).</p>
 <div class="geser"><table id="tHasil"></table></div>
 
 <h2>Grafik running time</h2>
@@ -41,8 +42,7 @@ label{display:inline-block;margin:0 .8rem .6rem 0}#ns{width:min(100%,22rem)}
 <canvas id="grafik"></canvas>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
-<script src="js/fib.js"></script>
-<script src="js/scale.js"></script>
+<script src="js/wasm_exec.js"></script>
 <script src="js/bench.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -86,17 +86,23 @@ $('pakai').onclick = () => {
   set.add(Math.ceil(nStar(d.p)));
   $('ns').value = [...set].sort((a, b) => a - b).join(',');
 };
-fetch('data/penduduk_bandung.csv')
+
+const go = new Go();
+const siap = WebAssembly.instantiateStreaming(fetch('main.wasm'), go.importObject)
+  .then(r => { go.run(r.instance); });
+siap.then(() => fetch('data/penduduk_bandung.csv'))
   .then(r => { if (!r.ok) throw 0; return r.text(); })
   .then(muatCSV)
   .catch(() => {
     $('muat').textContent = 'Data tidak bisa dibaca otomatis. Pilih berkas penduduk_bandung.csv:';
     $('berkas').hidden = false;
   });
-$('berkas').onchange = e => e.target.files[0].text().then(muatCSV);
+
+$('berkas').onchange = async e => { await siap; muatCSV(await e.target.files[0].text()); };
 
 // ---- Uji algoritma ----
 $('jalan').onclick = async () => {
+  await siap;
   const alg = $('alg').value, maks = alg === 'iter' ? 10000 : 40;
   const teks = $('ns').value.split(',').map(s => s.trim());
   if (!teks.every(s => /^\d+$/.test(s) && +s <= maks)) {
@@ -124,7 +130,7 @@ $('jalan').onclick = async () => {
 };
 function nilaiF(n) {
   if (n <= 40) return angka(fibIter(n));
-  const s = fibIterBig(n).toString();
+  const s = fibBig(n);
   return (s.length > 20 ? `${s.length} digit` : s) + ' (BigInt)';
 }
 function tampilHasil() {
