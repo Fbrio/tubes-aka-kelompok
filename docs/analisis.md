@@ -15,33 +15,35 @@ Ruang O(n) karena kedalaman stack rekursi.
 
 Tidak ada best case atau worst case menurut susunan data, karena untuk n tertentu jumlah operasinya selalu sama. Pada pengujian, "skenario terbaik" adalah n ≤ 1 (kasus basis) dan "terburuk" adalah n = 40 (batas aplikasi).
 
-## 2. Lingkungan uji
+## 2. Implementasi dan lingkungan uji
+Algoritma dan pengukur waktu ditulis dalam Go 1.22.2, dikompilasi ke WebAssembly, dan dijalankan di browser. Tampilan memakai HTML dan JavaScript.
+
 AMD Ryzen 5 7535HS (3,30 GHz), RAM 8 GB, Windows 11 Home 26H2 (build 26300.10251), Google Chrome 159.0.8154.110 64-bit.
 
 ## 3. Hasil (median 3 sesi)
 | n | Iteratif (ns) | Rekursif (ms) | Rasio rek/iter | C(n) |
 |---:|---:|---:|---:|---:|
-| 1 | 5,79 | 0,0000051 | 1 | 1 |
-| 5 | 7,20 | 0,0000385 | 5 | 15 |
-| 10 | 8,40 | 0,000417 | 50 | 177 |
-| 20 | 12,06 | 0,0512 | 4.242 | 21.891 |
-| 30 | 15,64 | 6,38 | 407.602 | 2.692.537 |
-| 33 | 17,05 | 27,05 | 1.586.796 | 11.405.773 |
-| 35 | 17,76 | 70,2 | 3.952.217 | 29.860.703 |
-| 40 | 19,31 | 782,9 | 40.539.761 | 331.160.281 |
+| 1 | 8,43 | 0,0000122 | 1 | 1 |
+| 5 | 14,42 | 0,0000772 | 5 | 15 |
+| 10 | 22,15 | 0,000734 | 33 | 177 |
+| 20 | 38,24 | 0,0893 | 2.334 | 21.891 |
+| 30 | 55,60 | 10,98 | 197.395 | 2.692.537 |
+| 33 | 58,27 | 46,50 | 798.015 | 11.405.773 |
+| 35 | 63,04 | 121,9 | 1.933.752 | 29.860.703 |
+| 40 | 69,05 | 1.355 | 19.624.628 | 331.160.281 |
 
 ## 4. Teori dibandingkan hasil
-- **Rekursif.** Pencocokan eksponensial untuk n = 15–40 menghasilkan basis **1,6187** (R² = 0,99999), sedangkan φ = 1,6180. Waktu per panggilan stabil sekitar 2,3–2,4 ns untuk n ≥ 10, sehingga waktu sebanding dengan C(n).
-- **Iteratif.** Pencocokan linier untuk n = 5–40 menghasilkan waktu ≈ 5,09 + 0,36·n ns (R² = 0,997), sesuai Θ(n). Konstanta 5,09 ns diduga berasal dari biaya pemanggilan dan pengukuran.
-- **Perbandingan.** Pada n = 1 keduanya setara. Selisihnya membesar secara eksponensial: pada n = 33 (acuan data) rekursif sekitar 1,6 juta kali lebih lambat.
-- **Ekstrapolasi.** Rekursif untuk n = 50 diperkirakan sekitar 96 detik. Ini perhitungan, bukan hasil uji.
+- **Rekursif.** Pencocokan eksponensial untuk n = 15–40 menghasilkan basis **1,6182** (R² = 0,999997), sedangkan φ = 1,6180. Waktu per panggilan stabil sekitar 4,05–4,16 ns untuk n ≥ 10, sehingga waktu sebanding dengan C(n).
+- **Iteratif.** Pencocokan linier untuk n = 5–40 menghasilkan waktu ≈ 6,21 + 1,60·n ns (R² = 0,998), sesuai Θ(n). Konstanta 6,21 ns diduga berasal dari biaya pemanggilan fungsi.
+- **Perbandingan.** Pada n = 1 keduanya setara secara praktis. Selisihnya membesar secara eksponensial: pada n = 33 (acuan data) rekursif sekitar 800 ribu kali lebih lambat.
+- **Ekstrapolasi.** Rekursif untuk n = 50 diperkirakan sekitar 167 detik. Ini perhitungan, bukan hasil uji.
 
-## 5. Iteratif dengan n besar (BigInt, 1 sesi)
+## 5. Iteratif dengan n besar (math/big, 1 sesi)
 | n | 50 | 100 | 500 | 1.000 | 5.000 | 10.000 |
 |---|---:|---:|---:|---:|---:|---:|
-| Waktu (ms) | 0,0005 | 0,0008 | 0,0049 | 0,0117 | 0,123 | 0,441 |
+| Waktu (ms) | 0,0023 | 0,0041 | 0,0195 | 0,0488 | 0,439 | 1,600 |
 
-Dari n = 1.000 ke 10.000 (10 kali), waktu naik sekitar 38 kali, lebih cepat daripada linier. Penyebab yang sesuai teori: panjang bit F(n) sebanding dengan n, sehingga satu penjumlahan BigInt tidak lagi berbiaya konstan dan biaya bit totalnya O(n²). Hasil ini tidak dibandingkan langsung dengan uji Number.
+Dari n = 1.000 ke 10.000 (10 kali), waktu naik sekitar 33 kali, lebih cepat daripada linier. Penyebab yang sesuai teori: panjang bit F(n) sebanding dengan n, sehingga satu penjumlahan bilangan besar tidak lagi berbiaya konstan dan biaya bit totalnya O(n²). Hasil ini tidak dibandingkan langsung dengan uji uint64.
 
 ## 6. Skala Setara dengan penduduk Kota Bandung
 n* = ln(√5·P)/ln φ dan τ = ln φ / ln(1+r).
@@ -60,8 +62,8 @@ n* = ln(√5·P)/ln φ dan τ = ln φ / ln(1+r).
 - Penurunan 2015–2020 membandingkan dua jenis data berbeda (SUPAS dan sensus), jadi tidak disimpulkan penyebabnya.
 
 ## 7. Keterbatasan
-- Sesi 3 sekitar 1,7 kali lebih lambat pada banyak n (5–38). Penyebabnya tidak diukur; median dipakai untuk meredamnya.
-- Waktu iteratif hanya beberapa nanodetik, sehingga peka terhadap ketelitian timer dan optimasi JIT.
+- Waktu yang diukur adalah waktu WebAssembly di browser, bukan program Go native.
+- Waktu iteratif hanya puluhan nanodetik, sehingga peka terhadap ketelitian timer dan optimasi browser.
 - Pengujian hanya pada satu laptop dan satu browser.
 - Fibonacci bukan model penduduk. Skala ini hanya ilustrasi pertumbuhan eksponensial dibandingkan laju nyata.
 
