@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fibonacci dan Penduduk Kota Bandung</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f7f5;--ink:#10261f;--line:#b9cbc3;--a:#0b7a5b;--b:#b4235a}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1d19;--ink:#e4efea;--line:#34483f;--a:#4fd1a5;--b:#ff7fab}}
+body{margin:0 auto;max-width:900px;padding:1rem;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+h1{font:700 2rem/1.2 Georgia,serif}h2{font:700 1.25rem Georgia,serif;border-top:2px solid var(--line);padding-top:1rem;margin-top:2rem}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.4rem .6rem}
+button{cursor:pointer;border-color:var(--a)}button:disabled{opacity:.5}
+label{display:inline-block;margin:0 .8rem .6rem 0}#ns{width:min(100%,22rem)}
+.geser{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:.35rem .6rem;text-align:right;white-space:nowrap}
+#skala{font-size:1.15rem}
+</style>
+</head>
+<body>
+<h1>Fibonacci iteratif vs rekursif, berskala penduduk Kota Bandung</h1>
+<p>Bandingkan waktu jalan dua algoritma Fibonacci. Ukuran input acuan diturunkan dari data penduduk BPS.</p>
+
+<h2>Skala setara</h2>
+<p id="muat">Memuat data…</p>
+<input type="file" id="berkas" accept=".csv" hidden>
+<label>Tahun <select id="tahun"></select></label>
+<button id="pakai">Pakai n* sebagai input uji</button>
+<p id="skala"></p>
+<div class="geser"><table id="tPenduduk"></table></div>
+
+<h2>Uji algoritma</h2>
+<label>Algoritma <select id="alg"><option value="dua">Keduanya</option><option value="iter">Iteratif</option><option value="rec">Rekursif</option></select></label>
+<label>Daftar n <input id="ns" value="1,5,10,20,25,30,33,35"></label>
+<button id="jalan">Jalankan uji</button>
+<button id="unduh" disabled>Unduh hasil CSV</button>
+<p id="pesan" role="status">Rekursif dibatasi n ≤ 40. Mode Iteratif menerima n sampai 10000 (BigInt untuk n &gt; 40).</p>
+<div class="geser"><table id="tHasil"></table></div>
+
+<h2>Grafik running time</h2>
+<label><input type="checkbox" id="log"> Skala logaritmik</label>
+<canvas id="grafik"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="js/fib.js"></script>
+<script src="js/scale.js"></script>
+<script src="js/bench.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const angka = x => x.toLocaleString('id-ID');
+const waktu = ms => ms === undefined ? '-' : ms.toPrecision(3);
+const baris = (sel, tag) => '<tr>' + sel.map(s => `<${tag}>${s}</${tag}>`).join('') + '</tr>';
+let data = [], hasil = [], grafik;
+
+// ---- Skala setara ----
+function muatCSV(teks) {
+  data = teks.trim().split(/\r?\n/).slice(1).map(b => {
+    const [tahun, p, jenis] = b.split(',');
+    return { tahun: +tahun, p: +p, jenis };
+  });
+  $('muat').textContent = 'Sumber: BPS (data/penduduk_bandung.csv). Jenis data berbeda antar tahun, jadi bandingkan τ dengan hati-hati.';
+  $('tahun').innerHTML = data.map((d, i) => `<option value="${i}">${d.tahun}</option>`).join('');
+  $('tahun').value = data.length - 1;
+  $('tPenduduk').innerHTML = baris(['Tahun', 'Penduduk', 'Jenis data', 'n*', 'r per tahun', 'τ (tahun)'], 'th') +
+    data.map((d, i) => {
+      let r = '-', t = '-';
+      if (i) {
+        const q = data[i - 1], laju = rate(q.p, d.p, d.tahun - q.tahun);
+        r = (laju * 100).toFixed(2) + '%';
+        t = laju > 0 ? tau(laju).toFixed(1) : 'tidak terdefinisi';
+      }
+      return baris([d.tahun, angka(d.p), d.jenis, nStar(d.p).toFixed(2), r, t], 'td');
+    }).join('');
+  tampilSkala();
+}
+function tampilSkala() {
+  const d = data[$('tahun').value];
+  if (!d) return;
+  const k = Math.ceil(nStar(d.p));
+  $('skala').textContent = `n* = ${nStar(d.p).toFixed(2)}, yaitu F(${k-1}) = ${angka(fibIter(k-1))} < ${angka(d.p)} ≤ F(${k}) = ${angka(fibIter(k))}`;
+}
+$('tahun').onchange = tampilSkala;
+$('pakai').onclick = () => {
+  const d = data[$('tahun').value];
+  if (!d) return;
+  const set = new Set($('ns').value.split(',').filter(s => s.trim()).map(Number));
+  set.add(Math.ceil(nStar(d.p)));
+  $('ns').value = [...set].sort((a, b) => a - b).join(',');
+};
+fetch('data/penduduk_bandung.csv')
+  .then(r => { if (!r.ok) throw 0; return r.text(); })
+  .then(muatCSV)
+  .catch(() => {
+    $('muat').textContent = 'Data tidak bisa dibaca otomatis. Pilih berkas penduduk_bandung.csv:';
+    $('berkas').hidden = false;
+  });
+$('berkas').onchange = e => e.target.files[0].text().then(muatCSV);
+
+// ---- Uji algoritma ----
+$('jalan').onclick = async () => {
+  const alg = $('alg').value, maks = alg === 'iter' ? 10000 : 40;
+  const teks = $('ns').value.split(',').map(s => s.trim());
+  if (!teks.every(s => /^\d+$/.test(s) && +s <= maks)) {
+    $('pesan').textContent = `Isi bilangan bulat 0 sampai ${maks}, dipisahkan koma.`;
+    return;
+  }
+  const ns = [...new Set(teks.map(Number))].sort((a, b) => a - b);
+  $('jalan').disabled = $('unduh').disabled = true;
+  hasil = [];
+  try {
+    for (const n of ns) {
+      $('pesan').textContent = `Menguji n = ${n}…`;
+      const h = { n };
+      if (alg !== 'rec') h.iter = (await ukurDiWorker(n > 40 ? 'big' : 'iter', n)).ms;
+      if (alg !== 'iter') h.rec = (await ukurDiWorker('rec', n)).ms;
+      hasil.push(h);
+      tampilHasil();
+    }
+    $('pesan').textContent = 'Selesai.';
+    $('unduh').disabled = false;
+  } catch (e) {
+    $('pesan').textContent = 'Uji gagal: ' + (e.message || 'worker bermasalah') + '. Muat ulang halaman.';
+  }
+  $('jalan').disabled = false;
+};
+function nilaiF(n) {
+  if (n <= 40) return angka(fibIter(n));
+  const s = fibIterBig(n).toString();
+  return (s.length > 20 ? `${s.length} digit` : s) + ' (BigInt)';
+}
+function tampilHasil() {
+  $('tHasil').innerHTML = baris(['n', 'F(n)', 'Iteratif (ms)', 'Rekursif (ms)', 'Rasio rek/iter', 'C(n) teoretis'], 'th') +
+    hasil.map(h => baris([h.n, nilaiF(h.n), waktu(h.iter), waktu(h.rec),
+      h.iter && h.rec ? angka(Math.round(h.rec / h.iter)) : '-',
+      h.rec === undefined ? '-' : angka(callsRec(h.n))], 'td')).join('');
+  gambar();
+}
+function gambar() {
+  if (!window.Chart) return;
+  grafik?.destroy();
+  const gaya = getComputedStyle(document.documentElement);
+  const warna = v => gaya.getPropertyValue(v).trim();
+  Chart.defaults.color = warna('--ink');
+  Chart.defaults.borderColor = warna('--line');
+  const seri = (label, k, c) => ({ label, data: hasil.map(h => ({ x: h.n, y: h[k] ?? null })), borderColor: warna(c), backgroundColor: warna(c) });
+  grafik = new Chart($('grafik'), {
+    type: 'line',
+    data: { datasets: [seri('Iteratif', 'iter', '--a'), seri('Rekursif', 'rec', '--b')] },
+    options: { animation: false, scales: {
+      x: { type: 'linear', title: { display: true, text: 'n' } },
+      y: { type: $('log').checked ? 'logarithmic' : 'linear', title: { display: true, text: 'waktu (ms)' } } } }
+  });
+}
+$('log').onchange = () => { if (hasil.length) gambar(); };
+$('unduh').onclick = () => {
+  const isi = ['n,alg,waktu_ms,panggilan'];
+  hasil.forEach(h => {
+    if (h.iter !== undefined) isi.push(`${h.n},${h.n > 40 ? 'iter_bigint' : 'iter'},${h.iter},`);
+    if (h.rec !== undefined) isi.push(`${h.n},rec,${h.rec},${callsRec(h.n)}`);
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([isi.join('\n')], { type: 'text/csv' }));
+  a.download = 'hasil_uji.csv';
+  a.click();
+};
+</script>
+</body>
+</html>
